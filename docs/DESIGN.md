@@ -90,3 +90,70 @@ public struct CaptureService: Sendable {
 - Tests must use a temp directory (`FileManager.default.temporaryDirectory` + UUID), never the real `~/Notes` or Obsidian vault.
 - Commit with explicit paths (`git add <files>`), never `git add -A`. Never push. Work on branch `feature/quick-capture`.
 - Don't run `swift build` while the other agent is building (shared `.build` lock); if you get a lock error, wait and retry.
+
+---
+# Phase 2: Today view (decided by Paul)
+
+Clicking the ✏️ menu bar icon opens a **Today panel** (`MenuBarExtra` with `.menuBarExtraStyle(.window)`, ~360pt wide, native look) instead of a plain menu. Sections, top to bottom:
+1. **Calendar**: the rest of today's events, plus tomorrow's first event under a small "Tomorrow" label. Show the time range (or "All day") and the title.
+2. **Reminders**: incomplete reminders due today or overdue, each with a **checkbox that completes it** in Apple Reminders. Overdue ones get a red due label.
+3. **Filed downloads**: files the downloads-organizer filed in the last 24 h, shown as name → folder. Clicking one reveals it in Finder.
+4. Bottom: the old menu items as buttons: "New Capture ⌃⌥Space", "Open Ideas Folder", "Open Read Later", "Quit".
+Empty sections show one quiet line ("Nothing else today", "No reminders due", "No new downloads"). Data refreshes every time the panel opens and on `EKEventStoreChanged`. If calendar or reminders access is denied, that section shows "Allow access in System Settings → Privacy & Security" with a button that opens that pane.
+
+## Core API, phase 2 (`Sources/QuickCaptureCore/Today.swift`, Foundation only)
+```swift
+public struct EventItem: Equatable, Sendable {
+    public let title: String; public let start: Date; public let end: Date
+    public let isAllDay: Bool; public let calendarTitle: String
+    public init(title: String, start: Date, end: Date, isAllDay: Bool, calendarTitle: String)
+}
+public struct ReminderItem: Equatable, Sendable {
+    public let id: String; public let title: String; public let due: Date?; public let isCompleted: Bool
+    public init(id: String, title: String, due: Date?, isCompleted: Bool)
+}
+public struct FiledItem: Equatable, Sendable {
+    public let name: String      // dest.lastPathComponent
+    public let dest: URL
+    public let folder: String    // dest's parent path, home shown as "~" (e.g. "~/Downloads/Sorted/Installers")
+    public let date: Date        // the run's "started" time
+    public init(name: String, dest: URL, folder: String, date: Date)
+}
+public enum TodayLogic {
+    /// today: events with end > now AND start < startOfTomorrow, sorted all-day first, then by start.
+    /// tomorrowFirst: among events starting in [startOfTomorrow, startOfDayAfterTomorrow): the earliest
+    /// non-all-day event; if there is none, the first all-day one; else nil.
+    public static func events(_ all: [EventItem], now: Date, calendar: Calendar = .current) -> (today: [EventItem], tomorrowFirst: EventItem?)
+    /// Incomplete reminders with a due date before startOfTomorrow, sorted by due ascending (ties: title).
+    public static func reminders(_ all: [ReminderItem], now: Date, calendar: Calendar = .current) -> [ReminderItem]
+    /// due < startOfToday(now).
+    public static func isOverdue(_ r: ReminderItem, now: Date, calendar: Calendar = .current) -> Bool
+}
+public enum DownloadsFeed {
+    /// <home>/.local/state/downloads-organizer/runs
+    public static func defaultRunsDir(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL
+    /// Reads every *.json in runsDir (unreadable/invalid files are skipped silently). Skips runs with
+    /// "undone": true. Uses moves whose "status" == "done" and whose dest still exists (exists(destPath)).
+    /// Keeps items with now - date <= window (and date <= now + 60 s). Newest first; ties by name.
+    public static func recent(runsDir: URL, now: Date, window: TimeInterval = 86_400,
+                              home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                              exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> [FiledItem]
+}
+```
+Run log format (real file, `~/.local/state/downloads-organizer/runs/<run_id>.json`):
+```json
+{"run_id": "20261214-113116-314962", "started": "2026-12-14T11:31:16.315129-10:00", "undone": false,
+ "created_dirs": ["..."], "moves": [{"src": "/Users/.../x.dmg", "dest": "/Users/.../Sorted/Installers/2026-12-14 x.dmg", "status": "done"}]}
+```
+`started` has 6 fractional digits, which ISO8601DateFormatter rejects. Strip the fraction first (regex `\.\d+`), then parse with a plain `ISO8601DateFormatter()`.
+
+## App, phase 2 (Claude Code)
+- EventKit: `requestFullAccessToEvents()` / `requestFullAccessToReminders()`; fetch events from today's start to the end of tomorrow (`predicateForEvents`), and incomplete reminders (`predicateForIncompleteReminders(withDueDateStarting: nil, ending: startOfTomorrow, calendars: nil)`). Map them to the Core structs and filter with TodayLogic. Complete a reminder by its `calendarItemIdentifier`: set `isCompleted = true` and `save(_:commit:)`.
+- make_app.sh adds `NSCalendarsFullAccessUsageDescription` and `NSCalendarsUsageDescription`.
+
+## File ownership, phase 2
+| Files | Owner |
+|---|---|
+| `Sources/QuickCaptureCore/Today.swift`, `Tests/QuickCaptureCoreTests/TodayTests.swift`, `Tests/QuickCaptureCoreTests/DownloadsFeedTests.swift` | OpenCode |
+| `Sources/QuickCaptureApp/*.swift`, `scripts/make_app.sh` | Claude Code |
+| `docs/*`, `Tests/QuickCaptureCoreTests/SmokeTests.swift`, `LeadRegressionTests.swift` | lead |

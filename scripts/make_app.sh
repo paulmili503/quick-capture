@@ -44,12 +44,16 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Quick Capture shows the rest of today's events in its Today panel.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Quick Capture shows the rest of today's events in its Today panel.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSRemindersFullAccessUsageDescription</key>
-    <string>Quick Capture adds the tasks you capture to your default Reminders list.</string>
+    <string>Quick Capture adds the tasks you capture to your default Reminders list and shows the reminders due today.</string>
     <key>NSRemindersUsageDescription</key>
-    <string>Quick Capture adds the tasks you capture to your default Reminders list.</string>
+    <string>Quick Capture adds the tasks you capture to your default Reminders list and shows the reminders due today.</string>
 </dict>
 </plist>
 PLIST
