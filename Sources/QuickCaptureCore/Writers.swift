@@ -46,6 +46,7 @@ public struct LinkWriter: Sendable {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " ")
         return "- [ ] \(formatter.string(from: now)) \(trimmed)\n"
     }
 
@@ -62,7 +63,7 @@ public struct LinkWriter: Sendable {
                 try Data(("# Read Later\n\n" + line).utf8).write(to: file, options: .withoutOverwriting)
                 continue
             }
-            let handle = try FileHandle(forWritingTo: file)
+            let handle = try FileHandle(forUpdating: file)
             defer { try? handle.close() }
             let end = try handle.seekToEnd()
             var prefix = ""

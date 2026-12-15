@@ -53,14 +53,14 @@ public enum Router {
                 // Handle "todo:" case - skip the colon
                 let afterColon = trimmed.index(after: endIndex)
                 let cleaned = String(trimmed[afterColon...]).trimmingCharacters(in: .whitespacesAndNewlines)
-                return cleaned.isEmpty ? "todo" : cleaned
+                return cleaned.isEmpty ? trimmed : cleaned
             } else if endIndex == trimmed.endIndex {
                 // "todo" is the entire content or followed only by whitespace
-                return "todo"
+                return trimmed
             } else {
                 // Handle "todo" followed by content without immediate colon
                 let cleaned = String(trimmed[endIndex...]).trimmingCharacters(in: .whitespacesAndNewlines)
-                return cleaned.isEmpty ? "todo" : cleaned
+                return cleaned.isEmpty ? trimmed : cleaned
             }
         }
         

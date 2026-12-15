@@ -103,11 +103,3 @@ final class CaptureServiceTests: XCTestCase {
         }
     }
 }
-
-// MARK: - Helper Extension
-
-extension URL {
-    func appendingPathComponent(_ pathComponent: String) -> URL {
-        self.appendingPathComponent(pathComponent)
-    }
-}
