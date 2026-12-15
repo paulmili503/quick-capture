@@ -1,6 +1,6 @@
 # Quick Capture — design contract
 
-A menu bar Mac app. Press **⌥Space** (Option+Space) anywhere → a small floating box appears.
+A menu bar Mac app. Press **⌃⌥Space** (Control+Option+Space) anywhere → a small floating box appears.
 Type one thought, press **Return** → it is filed automatically. **Esc** closes.
 
 ## Routing (decided by Paul)
@@ -73,8 +73,8 @@ public struct CaptureService: Sendable {
 ```
 
 ## App (`Sources/QuickCaptureApp`)
-- `@main` SwiftUI App with `MenuBarExtra` (SF Symbol `square.and.pencil`) menu: "New Capture  ⌥Space", "Open Ideas Folder", "Open Read Later", divider, "Quit Quick Capture".
-- Global hotkey ⌥Space via Carbon `RegisterEventHotKey` (needs no Accessibility permission).
+- `@main` SwiftUI App with `MenuBarExtra` (SF Symbol `square.and.pencil`) menu: "New Capture  ⌃⌥Space", "Open Ideas Folder", "Open Read Later", divider, "Quit Quick Capture".
+- Global hotkey ⌃⌥Space (controlKey | optionKey) via Carbon `RegisterEventHotKey` (needs no Accessibility permission).
 - Floating `NSPanel` (non-activating style not required; must take key focus), centered near top of screen, ~560pt wide, native look (`.regularMaterial`), multi-line `TextField(axis: .vertical)` lineLimit 1...4, segmented Picker bound to Destination, Return saves (Shift+Return = newline not required), Esc closes, shows the confirmation for ~0.8 s then hides. Errors shown inline in red, box stays open.
 - `RemindersSink: TaskSink` using EventKit: `requestFullAccessToReminders()`, `defaultCalendarForNewReminders()`.
 
