@@ -199,10 +199,10 @@ final class TodayTests: XCTestCase {
         // Dec 14 17:00 - due today but later than now (Dec 14 14:00)
         let dueTodayReminder = reminder(id: "2", title: "Due Today", due: createDate(year: 2026, month: 12, day: 14, hour: 17, minute: 0), isCompleted: false)
         
-        // Dec 15 09:00 - due tomorrow (before startOfTomorrow: Dec 15 00:00)
+        // Dec 15 09:00 - due tomorrow: excluded (not before startOfTomorrow)
         let futureReminder = reminder(id: "3", title: "Future Task", due: createDate(year: 2026, month: 12, day: 15, hour: 9, minute: 0), isCompleted: false)
         
-        // No due date - should be included (nil due date means no specific due date constraint)
+        // No due date - excluded per DESIGN.md
         let noDueReminder = reminder(id: "4", title: "No Due Date", due: nil, isCompleted: false)
         
         // Completed reminder - should be excluded
@@ -211,8 +211,7 @@ final class TodayTests: XCTestCase {
         let allReminders = [overdueReminder, dueTodayReminder, futureReminder,noDueReminder,completedReminder]
         let result = TodayLogic.reminders(allReminders, now: now,calendar: calendar)
         
-        XCTAssertEqual(result.count, 4, "Should include 4 reminders (excluding completed and those due after tomorrow)")
-        XCTAssertEqual(result.map({ $0.title }), ["Overdue Task", "Due Today", "Future Task", "No Due Date"], "Reminders should be sorted correctly")
+        XCTAssertEqual(result.map({ $0.title }), ["Overdue Task", "Due Today"], "Only overdue and due-today, sorted by due")
     }
     
     func test_is_overdue() {
