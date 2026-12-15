@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import QuickCaptureCore
 import SwiftUI
 
@@ -8,25 +9,26 @@ struct QuickCaptureApplication: App {
 
     var body: some Scene {
         MenuBarExtra("Quick Capture", systemImage: "square.and.pencil") {
-            Button("New Capture") { appDelegate.panelController.show() }
-                .keyboardShortcut(.space, modifiers: [.control, .option])
-            Button("Open Ideas Folder") { appDelegate.openIdeasFolder() }
-            Button("Open Read Later") { appDelegate.openReadLater() }
-            Divider()
-            Button("Quit Quick Capture") { NSApp.terminate(nil) }
-                .keyboardShortcut("q")
+            TodayView(model: appDelegate.todayModel,
+                      onNewCapture: { appDelegate.panelController.show() },
+                      onOpenIdeas: { appDelegate.openIdeasFolder() },
+                      onOpenReadLater: { appDelegate.openReadLater() })
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let paths = Paths()
+    /// One EventKit store shared by captures (RemindersSink) and the Today panel.
+    let eventStore = EKEventStore()
     lazy var panelController = CapturePanelController(
-        service: CaptureService(paths: paths, taskSink: RemindersSink())
+        service: CaptureService(paths: paths, taskSink: RemindersSink(store: eventStore))
     )
+    lazy var todayModel = TodayModel(store: eventStore)
     private var hotKey: HotKey?
+    private var windowObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -35,6 +37,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("Quick Capture: could not register ⌃⌥Space (already used by another app?)")
         }
         self.hotKey = hotKey
+
+        // Refresh the Today panel each time its window opens (it becomes key; the capture panel is excluded).
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let isCapturePanel = note.object is CapturePanel
+            MainActor.assumeIsolated {
+                if !isCapturePanel { self?.todayModel.refresh() }
+            }
+        }
     }
 
     func openIdeasFolder() {

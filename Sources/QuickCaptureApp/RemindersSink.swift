@@ -19,7 +19,12 @@ enum RemindersError: LocalizedError {
 /// Adds tasks to the default Reminders list via EventKit.
 /// `EKEventStore` is documented as safe to use from multiple threads, hence `@unchecked Sendable`.
 final class RemindersSink: TaskSink, @unchecked Sendable {
-    private let store = EKEventStore()
+    private let store: EKEventStore
+
+    /// Pass the app's shared store so the Today panel and captures see the same data.
+    init(store: EKEventStore) {
+        self.store = store
+    }
 
     func addTask(title: String) async throws {
         try await ensureAccess()
@@ -37,9 +42,12 @@ final class RemindersSink: TaskSink, @unchecked Sendable {
         case .fullAccess:
             return
         case .notDetermined:
-            guard try await store.requestFullAccessToReminders() else {
-                throw RemindersError.accessDenied
+            let granted = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Bool, Error>) in
+                store.requestFullAccessToReminders { granted, error in
+                    if let error { cont.resume(throwing: error) } else { cont.resume(returning: granted) }
+                }
             }
+            guard granted else { throw RemindersError.accessDenied }
         default:
             throw RemindersError.accessDenied
         }
