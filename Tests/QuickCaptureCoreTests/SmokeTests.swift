@@ -18,4 +18,15 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: vault.appendingPathComponent(".obsidian").path),
                       "Read Later.md must live in a real Obsidian vault")
     }
+
+    func test_real_downloads_runs_decode() throws {
+        let dir = DownloadsFeed.defaultRunsDir()
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: dir.path))?.filter { $0.hasSuffix(".json") } ?? []
+        guard !files.isEmpty else { throw XCTSkip("no organizer run logs on this machine") }
+        // Wide window: every still-in-place move from Paul's real logs must decode.
+        let items = DownloadsFeed.recent(runsDir: dir, now: Date(), window: 3650 * 86_400)
+        XCTAssertFalse(items.isEmpty, "real run logs must decode into FiledItems")
+        XCTAssertTrue(items.allSatisfy { $0.folder.hasPrefix("~/") })
+        XCTAssertEqual(items, items.sorted { $0.date > $1.date || ($0.date == $1.date && $0.name < $1.name) })
+    }
 }

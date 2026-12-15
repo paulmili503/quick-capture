@@ -1,20 +1,6 @@
 import XCTest
 @testable import QuickCaptureCore
 
-/// Extension to provide subpaths API compatible with path argument label
-extension FileManager {
-    func subpaths(atPath basePath: String) throws -> [String] {
-        guard let enumerator = enumerator(at: URL(fileURLWithPath: basePath), includingPropertiesForKeys: nil) else {
-            return []
-        }
-        var files: [String] = []
-        for case let file as String in enumerator {
-            files.append(file)
-        }
-        return files
-    }
-}
-
 final class DownloadsFeedTests: XCTestCase {
 
     private let home: URL = URL(fileURLWithPath: "/Users/test")
@@ -30,9 +16,9 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 1: test_parses_six_digit_fraction
 
-    func test_parses_six_digit_fraction() {
+    func test_parses_six_digit_fraction() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create run file with started "2026-12-14T11:31:16.315129-10:00" (6 fractional digits)
         let started = "2026-12-14T11:31:16.315129-10:00"
@@ -59,39 +45,30 @@ final class DownloadsFeedTests: XCTestCase {
             let aDmgFile = installersDir.appendingPathComponent("a.dmg")
             try writeJSON(aDmgFile, ["test": "a.dmg"])
             
-            try? writeJSON(runFile, jsonDict)
+            try writeJSON(runFile, jsonDict)
         } catch {
             XCTFail("Failed to set up test environment: \(error.localizedDescription)")
         }
 
-        // Get all files and verify the destination file exists
-        let files = try? FileManager.default.subpaths(atPath: tempDir.path)
-        let aDmgPath = "Downloads/Sorted/Installers/a.dmg"
-        let aDmgExists = files?.contains(aDmgPath) ?? false
         
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
             now: now,
             home: home,
-            exists: { path in
-                if path.contains("a.dmg") {
-                    return aDmgExists
-                }
-                return true
-            }
+            exists: { _ in true }
         )
 
         XCTAssertEqual(items.count, 1, "Should have 1 item")
         XCTAssertEqual(items[0].name, "a.dmg", "Item name should be a.dmg")
-        XCTAssertEqual(items[0].folder, "/Downloads/Sorted/Installers", "Folder path")
+        XCTAssertEqual(items[0].folder, "~/Downloads/Sorted/Installers", "Folder path")
         XCTAssertNotNil(items[0].date, "Date should be set")
     }
 
     // MARK: - Test 2: test_skips_undone_runs
 
-    func test_skips_undone_runs() {
+    func test_skips_undone_runs() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create run file with "undone": true
         let jsonDict: [String: Any] = [
@@ -108,7 +85,7 @@ final class DownloadsFeedTests: XCTestCase {
         ]
 
         let runFile = tempDir.appendingPathComponent("20261214-120000-123456.json")
-        try? writeJSON(runFile, jsonDict)
+        try writeJSON(runFile, jsonDict)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
@@ -122,9 +99,9 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 3: test_skips_non_done_moves
 
-    func test_skips_non_done_moves() {
+    func test_skips_non_done_moves() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create run file with moves having status "undone"
         let jsonDict: [String: Any] = [
@@ -146,7 +123,7 @@ final class DownloadsFeedTests: XCTestCase {
         ]
 
         let runFile = tempDir.appendingPathComponent("20261214-130000-234567.json")
-        try? writeJSON(runFile, jsonDict)
+        try writeJSON(runFile, jsonDict)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
@@ -160,9 +137,9 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 4: test_skips_missing_dest
 
-    func test_skips_missing_dest() {
+    func test_skips_missing_dest() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create run file with all destinations missing
         let jsonDict: [String: Any] = [
@@ -179,7 +156,7 @@ final class DownloadsFeedTests: XCTestCase {
         ]
 
         let runFile = tempDir.appendingPathComponent("20261214-140000-345678.json")
-        try? writeJSON(runFile, jsonDict)
+        try writeJSON(runFile, jsonDict)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
@@ -193,9 +170,9 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 5: test_window_24h
 
-    func test_window_24h() {
+    func test_window_24h() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at:tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at:tempDir, withIntermediateDirectories: true)
 
         // Create two run files
         // First: 2026-12-13T14:00:00-10:00 (excluded - outside 24h window, > 24h old)
@@ -220,8 +197,8 @@ final class DownloadsFeedTests: XCTestCase {
 
         let file1 = tempDir.appendingPathComponent("20261213-140000-111111.json")
         let file2 = tempDir.appendingPathComponent("20261213-160000-222222.json")
-        try? writeJSON(file1, run1)
-        try? writeJSON(file2, run2)
+        try writeJSON(file1, run1)
+        try writeJSON(file2, run2)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
@@ -237,9 +214,9 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 6: test_newest_first
 
-    func test_newest_first() {
+    func test_newest_first() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create two run files with different started times
         let run1: [String: Any] = [
@@ -258,8 +235,8 @@ final class DownloadsFeedTests: XCTestCase {
 
         let file1 = tempDir.appendingPathComponent("20261214-100000-333333.json")
         let file2 = tempDir.appendingPathComponent("20261214-120000-444444.json")
-        try? writeJSON(file1, run1)
-        try? writeJSON(file2, run2)
+        try writeJSON(file1, run1)
+        try writeJSON(file2, run2)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,
@@ -276,13 +253,13 @@ final class DownloadsFeedTests: XCTestCase {
 
     // MARK: - Test 7: test_bad_json_skipped
 
-    func test_bad_json_skipped() {
+    func test_bad_json_skipped() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
 
         // Create a bad JSON file
         let badFile = tempDir.appendingPathComponent("bad.json")
-        try? "not json".write(to: badFile, atomically: true, encoding: .utf8)
+        try "not json".write(to: badFile, atomically: true, encoding: .utf8)
 
         // Create a valid run file
         let validRun: [String: Any] = [
@@ -293,7 +270,7 @@ final class DownloadsFeedTests: XCTestCase {
         ]
 
         let validFile = tempDir.appendingPathComponent("20261214-150000-555555.json")
-        try? writeJSON(validFile, validRun)
+        try writeJSON(validFile, validRun)
 
         let items = DownloadsFeed.recent(
             runsDir: tempDir,

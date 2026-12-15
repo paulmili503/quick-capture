@@ -197,54 +197,11 @@ public enum DownloadsFeed {
         return ISO8601DateFormatter().date(from: plain)
     }
 
-    /// Computes folder path with home prefix replacement.
+    /// Parent folder path with the home prefix shown as "~".
     private static func folderPath(for path: String, home: URL) -> String {
-        let homePath = home.path.hasPrefix("/") ? home.path : "/\(home.path)"
-        let nsPath = path as NSString
-
-        // Check if path starts with home prefix
-        let isSameOrWithinHome = nsPath.length >= homePath.count &&
-            nsPath.hasPrefix(homePath)
-
-        var relativePath: String
-
-        if isSameOrWithinHome {
-            // Calculate the start index for relative path
-            let startLoc = homePath.count
-            let endLoc = nsPath.length
-            let range = NSRange(location: startLoc, length: endLoc - startLoc)
-
-            if range.location != NSNotFound && range.length > 0 {
-                // Extract the relative portion after the home prefix
-                relativePath = nsPath.substring(with: range)
-            } else {
-                // Path equals or closely matches home
-                relativePath = ""
-            }
-        } else {
-            // Path does not start with home prefix; use path as-is
-            relativePath = path
-        }
-
-        // If no relative path, return "~", otherwise return the path with leading "/"
-        if relativePath.isEmpty {
-            return "~"
-        }
-        return relativePath.hasPrefix("/") ? relativePath : "/" + relativePath
-    }
-}
-
-// MARK: - Date Parsing Helper
-
-extension ISO8601DateFormatter {
-    /// Parses date strings with fractional seconds by stripping the fraction before parsing.
-    static func parseWithFraction(_ dateString: String) -> Date? {
-        let pattern = "\\.[0-9]+"
-        if let regex = try? NSRegularExpression(pattern: pattern) {
-            let range = NSRange(location: 0, length: dateString.count)
-            let cleanString = regex.stringByReplacingMatches(in: dateString, options: [], range: range, withTemplate: "")
-            return ISO8601DateFormatter().date(from: cleanString)
-        }
-        return ISO8601DateFormatter().date(from: dateString)
+        let homePath = home.path.hasSuffix("/") ? String(home.path.dropLast()) : home.path
+        if path == homePath { return "~" }
+        if path.hasPrefix(homePath + "/") { return "~" + path.dropFirst(homePath.count) }
+        return path
     }
 }
