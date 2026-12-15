@@ -155,8 +155,11 @@ public enum DownloadsFeed {
                 continue
             }
 
-            let runId = jsonDict["run_id"] as? String ?? UUID().uuidString
-            let date = now
+            // Parse date from "started" field using ISO8601DateFormatter with regex stripping of fractional seconds
+            guard let startedStr = jsonDict["started"] as? String,
+                  let date = parseStartedDate(startedStr) else {
+                continue
+            }
 
             // Parse moves with status == "done"
             if let moves = jsonDict["moves"] as? [[String: Any]] {
@@ -164,8 +167,11 @@ public enum DownloadsFeed {
                     if let destPath = move["dest"] as? String, exists(destPath) {
                         let dest = URL(fileURLWithPath: destPath)
                         let name = dest.lastPathComponent
+
+                        // Compute folder path with home prefix replacement
                         let parentPath = dest.deletingLastPathComponent().path
-                        let folder = parentPath == home.path ? "~" : parentPath
+                        let folder = folderPath(for: parentPath, home: home)
+
                         let item = FiledItem(name: name, dest: dest, folder: folder, date: date)
                         filedItems.append(item)
                     }
@@ -183,6 +189,48 @@ public enum DownloadsFeed {
         filedItems.sort { $0.date > $1.date || ($0.date == $1.date && $0.name < $1.name) }
 
         return filedItems
+    }
+
+    /// Parses the "started" date string, stripping fractional seconds if present.
+    private static func parseStartedDate(_ started: String) -> Date? {
+        let plain = started.replacingOccurrences(of: #"\.\d+"#, with: "", options: .regularExpression)
+        return ISO8601DateFormatter().date(from: plain)
+    }
+
+    /// Computes folder path with home prefix replacement.
+    private static func folderPath(for path: String, home: URL) -> String {
+        let homePath = home.path.hasPrefix("/") ? home.path : "/\(home.path)"
+        let nsPath = path as NSString
+
+        // Check if path starts with home prefix
+        let isSameOrWithinHome = nsPath.length >= homePath.count &&
+            nsPath.hasPrefix(homePath)
+
+        var relativePath: String
+
+        if isSameOrWithinHome {
+            // Calculate the start index for relative path
+            let startLoc = homePath.count
+            let endLoc = nsPath.length
+            let range = NSRange(location: startLoc, length: endLoc - startLoc)
+
+            if range.location != NSNotFound && range.length > 0 {
+                // Extract the relative portion after the home prefix
+                relativePath = nsPath.substring(with: range)
+            } else {
+                // Path equals or closely matches home
+                relativePath = ""
+            }
+        } else {
+            // Path does not start with home prefix; use path as-is
+            relativePath = path
+        }
+
+        // If no relative path, return "~", otherwise return the path with leading "/"
+        if relativePath.isEmpty {
+            return "~"
+        }
+        return relativePath.hasPrefix("/") ? relativePath : "/" + relativePath
     }
 }
 
